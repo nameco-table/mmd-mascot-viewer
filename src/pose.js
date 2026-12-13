@@ -313,7 +313,7 @@ export function finishPose(proceduralQuats){
     solveArmCCD(S.dragState.def, S.dragState.target, proceduralQuats || {});
   }
   S.mesh.updateMatrixWorld(true);
-  if (S.ikSolver) S.ikSolver.update();
+  if (S.ikSolver && !S.skipIK) S.ikSolver.update();
   if (S.grantSolver) S.grantSolver.update();
 }
 

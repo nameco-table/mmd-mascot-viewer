@@ -11,15 +11,16 @@ function animate(){
   requestAnimationFrame(animate);
   const dt = Math.min(S.clock.getDelta(), isMotionActive() ? 1 / 30 : 0.05);
   S.elapsed += dt;
-  /* During motion playback, substep so physics cloth/hair can keep up
-     with fast dance movement instead of stretching into streaks. */
+  if (!updateMotion(dt)){
+    pose(S.elapsed, dt);
+    updateMorphs(S.elapsed, dt);
+  }
+  /* Substep only physics so cloth/hair can keep up with fast dance
+     movement. Pose/motion/IK/grant must run once per frame: running
+     them per substep accumulates grant rotations and wrecks legs/skirt. */
   const steps = isMotionActive() ? Math.max(1, Math.ceil(dt / (1 / 60))) : 1;
   const stepDt = dt / steps;
   for (let i = 0; i < steps; i++){
-    if (!updateMotion(stepDt)){
-      pose(S.elapsed, stepDt);
-      updateMorphs(S.elapsed, stepDt);
-    }
     updateBallBeforePhysics(stepDt);
     if (S.helper && S.mesh) S.helper.update(stepDt);
     updateBallAfterPhysics();

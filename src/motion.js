@@ -29,16 +29,53 @@ function setControlsEnabled(on){
 export function clearMotion(){
   if (mixer && S.mesh) mixer.stopAllAction();
   mixer = null; action = null; clip = null; motionName = '';
+  S.skipIK = false;
   $('vmdSeek').value = 0;
   setControlsEnabled(false);
   window.__appState.motion = null;
 }
 S.clearMotion = clearMotion;
 
+
+/* Some motions key leg rotation on D bones (足D/ひざD/足首D). Models without
+   D bones would lose all leg rotation and rely on IK alone, which flips
+   knees wildly. Rename those keys to the base bones in the VMD bytes and
+   skip IK while such a motion plays. */
+const RETARGET = {
+  '左足D': [141,182,145,171], '右足D': [137,69,145,171],
+  '左ひざD': [141,182,130,208,130,180], '右ひざD': [137,69,130,208,130,180],
+  '左足首D': [141,182,145,171,142,241], '右足首D': [137,69,145,171,142,241],
+};
+const RETARGET_BASE = { '左足D':'左足','右足D':'右足','左ひざD':'左ひざ','右ひざD':'右ひざ','左足首D':'左足首','右足首D':'右足首' };
+function retargetDBones(buffer){
+  const bytes = new Uint8Array(buffer);
+  const view = new DataView(buffer);
+  if (bytes.length < 54) return { buffer, retargeted: false };
+  const count = view.getUint32(50, true);
+  const decoder = new TextDecoder('shift-jis');
+  let retargeted = false;
+  for (let i = 0; i < count; i++){
+    const off = 54 + i * 111;
+    if (off + 15 > bytes.length) break;
+    let end = off;
+    while (end < off + 15 && bytes[end] !== 0) end++;
+    const name = decoder.decode(bytes.subarray(off, end));
+    const target = RETARGET[name];
+    if (target && !S.bones[name] && S.bones[RETARGET_BASE[name]]){
+      bytes.fill(0, off, off + 15);
+      bytes.set(target, off);
+      retargeted = true;
+    }
+  }
+  return { buffer, retargeted };
+}
+
 async function loadMotionFile(file){
   if (!S.mesh) throw new Error('先にモデルZIPを読み込んでから、VMDファイルを選んでね。');
   setStatus('モーションを読み込んでいるよ…');
-  const url = URL.createObjectURL(file);
+  const raw = await file.arrayBuffer();
+  const { buffer, retargeted } = retargetDBones(raw);
+  const url = URL.createObjectURL(new Blob([buffer]));
   try{
     const loaded = await new Promise((resolve, reject) => {
       new MMDLoader().loadAnimation(url, S.mesh, resolve, undefined, reject);
@@ -52,6 +89,7 @@ async function loadMotionFile(file){
     action.clampWhenFinished = true;
     action.timeScale = parseFloat($('vmdSpeed').value);
     action.play();
+    S.skipIK = retargeted;
     prevTime = 0;
     S.mesh.pose(); mixer.update(0); S.mesh.updateMatrixWorld(true); resetPhysics();
     setControlsEnabled(true);
