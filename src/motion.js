@@ -66,7 +66,9 @@ S.loadMotionFile = loadMotionFile;
 /* Returns true while a motion owns the pose (procedural pose is skipped). */
 export function updateMotion(dt){
   if (!action || !S.mesh) return false;
-  S.mesh.pose();
+  /* Do not mesh.pose() every frame: resetting bones before mixer.update
+     makes THREE's PropertyMixer skip applying most frames (flicker
+     between rest pose and motion). Pose is reset once on load/seek. */
   mixer.update(action.paused ? 0 : dt);
   if ($('vmdInPlace').checked){
     for (const name of ['センター', 'グルーブ']){
@@ -120,5 +122,6 @@ $('vmdSeek').oninput = e => {
   if (!action || !clip) return;
   action.time = parseFloat(e.target.value) / 1000 * clip.duration;
   prevTime = action.time;
+  if (S.mesh) S.mesh.pose();
 };
 $('vmdSeek').onchange = () => { resetPhysics(); };

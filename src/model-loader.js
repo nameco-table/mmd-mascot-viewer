@@ -202,6 +202,8 @@ export async function loadModel(pmxPath){
   S.helper.add(S.mesh, { physics: physicsOn, warmup: 40 });
   setupBallPhysics();
   S.helper.enable('physics', physicsOn);
+  S.helper.enable('ik', false); /* finishPose runs IK/grant itself */
+  S.helper.enable('grant', false);
   S.ikSolver = new CCDIKSolver(S.mesh, S.mesh.geometry.userData.MMD.iks);
   S.grantSolver = S.helper.createGrantSolver(S.mesh);
 
