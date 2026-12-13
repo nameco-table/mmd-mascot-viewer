@@ -10,6 +10,14 @@ let action = null;
 let clip = null;
 let motionName = '';
 let seeking = false;
+let prevTime = 0;
+
+export function isMotionActive(){ return !!action && !!S.mesh; }
+
+function resetPhysics(){
+  const physics = S.helper && S.mesh ? S.helper.objects.get(S.mesh)?.physics : null;
+  if (physics) physics.reset();
+}
 
 function setControlsEnabled(on){
   $('vmdPlay').disabled = !on;
@@ -44,6 +52,8 @@ async function loadMotionFile(file){
     action.clampWhenFinished = true;
     action.timeScale = parseFloat($('vmdSpeed').value);
     action.play();
+    prevTime = 0;
+    S.mesh.pose(); mixer.update(0); S.mesh.updateMatrixWorld(true); resetPhysics();
     setControlsEnabled(true);
     window.__appState.motion = { name: motionName, duration: clip.duration, tracks: clip.tracks.length };
     setStatus(`モーション再生中：${motionName}\n長さ ${clip.duration.toFixed(1)}秒／トラック ${clip.tracks.length}`);
@@ -71,6 +81,8 @@ export function updateMotion(dt){
   if (!seeking && clip.duration > 0){
     $('vmdSeek').value = Math.round((action.time % clip.duration) / clip.duration * 1000);
   }
+  if (action.time < prevTime - 0.5) resetPhysics(); /* looped back to start */
+  prevTime = action.time;
   if (window.__appState.motion) window.__appState.motion.time = action.time;
   return true;
 }
@@ -107,4 +119,6 @@ addEventListener('pointerup', () => { seeking = false; });
 $('vmdSeek').oninput = e => {
   if (!action || !clip) return;
   action.time = parseFloat(e.target.value) / 1000 * clip.duration;
+  prevTime = action.time;
 };
+$('vmdSeek').onchange = () => { resetPhysics(); };

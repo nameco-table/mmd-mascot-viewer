@@ -4,20 +4,26 @@ import './ui.js';
 import './model-loader.js';
 import { pose, updateMorphs, updateHandles } from './pose.js';
 import { updateBallBeforePhysics, updateBallAfterPhysics } from './ball.js';
-import { updateMotion } from './motion.js';
+import { updateMotion, isMotionActive } from './motion.js';
 
 /* ---------- main loop ---------- */
 function animate(){
   requestAnimationFrame(animate);
-  const dt = Math.min(S.clock.getDelta(), 0.05);
+  const dt = Math.min(S.clock.getDelta(), isMotionActive() ? 1 / 30 : 0.05);
   S.elapsed += dt;
-  if (!updateMotion(dt)){
-    pose(S.elapsed, dt);
-    updateMorphs(S.elapsed, dt);
+  /* During motion playback, substep so physics cloth/hair can keep up
+     with fast dance movement instead of stretching into streaks. */
+  const steps = isMotionActive() ? Math.max(1, Math.ceil(dt / (1 / 60))) : 1;
+  const stepDt = dt / steps;
+  for (let i = 0; i < steps; i++){
+    if (!updateMotion(stepDt)){
+      pose(S.elapsed, stepDt);
+      updateMorphs(S.elapsed, stepDt);
+    }
+    updateBallBeforePhysics(stepDt);
+    if (S.helper && S.mesh) S.helper.update(stepDt);
+    updateBallAfterPhysics();
   }
-  updateBallBeforePhysics(dt);
-  if (S.helper && S.mesh) S.helper.update(dt);
-  updateBallAfterPhysics();
   updateHandles();
   controls.update();
   renderScene();
