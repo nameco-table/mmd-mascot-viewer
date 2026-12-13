@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MMDマスコットビューア</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="stage"></div>
+<div id="welcome"><div class="big">🎀</div>モデルのZIPファイルを選ぶと、ここに表示されるよ<br>この画面へドラッグ＆ドロップでもOK</div>
+<div id="drop">ZIPファイルをドロップしてね</div>
+
+<aside id="panel">
+  <h1>MMDマスコットビューア</h1>
+  <p class="sub">試作版。モデルはこのブラウザの中だけで読み込み、どこにもアップロードしないよ。</p>
+  <button class="primary" id="pickBtn">モデルのZIPファイルを選ぶ</button>
+  <input type="file" id="fileInput" accept=".zip,.pmx" hidden>
+
+  <div class="group">
+    <h2>モデル</h2>
+    <select id="variant" disabled><option>ZIPを選ぶと候補が出るよ</option></select>
+    <div class="row">
+      <button id="resetCam" disabled>カメラを戻す</button>
+      <button id="shot" disabled>スクショ保存</button>
+    </div>
+    <select id="bg">
+      <option value="">背景：パステル</option>
+      <option value="bg-white">背景：白</option>
+      <option value="bg-black">背景：黒</option>
+      <option value="bg-clear">背景：透明（スクショ用）</option>
+    </select>
+    <select id="quality">
+      <option value="512">画質：超軽量（テクスチャ512・スマホ向け）</option>
+      <option value="1024">画質：軽量（テクスチャ1024）</option>
+      <option value="2048">画質：高画質（テクスチャ2048）</option>
+      <option value="0">画質：原寸（重い）</option>
+    </select>
+    <div class="slider"><span style="width:auto">明るさ</span>
+      <input type="range" id="brightness" min="0.5" max="1.8" step="0.01" value="1">
+    </div>
+  </div>
+
+  <div class="group">
+    <h2>ポーズ</h2>
+    <label class="toggle"><input type="checkbox" id="optPose">ポーズモード（手足をドラッグ）</label>
+    <div class="row">
+      <button id="poseReset">ポーズを戻す</button>
+      <button id="poseSave">保存</button>
+      <button id="poseLoadBtn">読込</button>
+    </div>
+    <input type="file" id="poseFile" accept=".json" hidden>
+    <p class="sub" style="margin:0">ポーズモード中は、手・足・頭・腰の丸い取っ手をドラッグしてね。取っ手以外をドラッグするとカメラが回るよ。</p>
+  </div>
+
+  <div class="group">
+    <h2>表情</h2>
+    <div class="row" id="exprRow"></div>
+    <div id="mouth"></div>
+  </div>
+
+  <div class="group">
+    <h2>アクション</h2>
+    <div class="row">
+      <button data-action="wave">👋 手を振る</button>
+      <button data-action="bow">🙇 お辞儀</button>
+      <button data-action="jump">✨ ジャンプ</button>
+      <button data-action="wind">🌬️ 風</button>
+    </div>
+  </div>
+
+  <div class="group">
+    <h2>ボール</h2>
+    <label class="toggle"><input type="checkbox" id="optBall">ボールを出す（布や髪を揺らす）</label>
+    <div class="row"><button id="ballReset">ボールの位置を戻す</button></div>
+    <label class="sub" style="display:block;margin:4px 0 2px">大きさ</label>
+    <input type="range" id="ballSize" min="0.6" max="2.2" step="0.1" value="1.2" style="width:100%">
+    <label class="sub" style="display:block;margin:4px 0 2px">奥行き（手前←→奥）</label>
+    <input type="range" id="ballDepth" min="-4" max="4" step="0.1" value="-2" style="width:100%">
+    <p class="sub" style="margin:0">ボールを掴んでドラッグすると、布や髪に押し当てられるよ。離すと落ちるよ。</p>
+  </div>
+
+  <div class="group">
+    <h2>設定</h2>
+    <label class="toggle"><input type="checkbox" id="optBlink" checked>自動まばたき</label>
+    <label class="toggle"><input type="checkbox" id="optGaze" checked>目線・頭でカーソルを追う</label>
+    <label class="toggle"><input type="checkbox" id="optPhysics" checked>物理演算（髪・スカート）</label>
+    <label class="toggle"><input type="checkbox" id="optRotate">自動回転</label>
+  </div>
+
+  <div id="status">準備中…</div>
+  <div id="fps" style="font-size:11px;color:var(--muted);margin-top:6px"></div>
+</aside>
+<div id="hint">ドラッグ：回転　ホイール／ピンチ：拡大縮小　右ドラッグ：移動</div>
+
+<script type="module" src="main.js"></script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+node_modules/
+dist/
+*.zip
+*.pmx
+*.pmd
+*.vmd
+test/*.png
+.DS_Store

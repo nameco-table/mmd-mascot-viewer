@@ -1,2 +1,38 @@
-# mmd-mascot-viewer
-Private MMD mascot viewer prototype
+# MMDマスコットビューア
+
+MMDモデル（PMX）をブラウザで読み込んで眺めるための、私的利用向けの試作ビューアです。
+モデルデータは同梱していません。ZIPファイルはブラウザの中だけで読み込まれ、アップロードされません。
+
+## 機能
+
+- モデルZIPの読み込み（バリアント切り替え、テクスチャの読み込み時縮小）
+- 表情・口モーフ、自動まばたき、目線追従
+- アクション（手を振る／お辞儀／ジャンプ／風）
+- ポーズモード（手足・頭・腰をドラッグ、ポーズの保存／読込）
+- 物理ボール（布や髪に押し当てて揺らす）
+- 背景・明るさ・画質の切り替え、スクリーンショット保存
+
+## 開発
+
+```sh
+npm install
+npm run build
+```
+
+ビルドすると `dist/mmd-mascot-viewer.html` が生成されます。
+依存ライブラリとAmmo.jsのWASMを埋め込んだ単一HTMLなので、そのままブラウザで開けます。
+
+## 構成
+
+- `src/index.html` / `src/style.css` — 画面
+- `src/main.js` — 起動とメインループ
+- `src/context.js` — レンダラー、シーン、カメラ、ライト
+- `src/state.js` — 共有状態
+- `src/model-loader.js` — ZIP展開、PMX読み込み、テクスチャ
+- `src/pose.js` — ポーズモードと手続きポーズ、表情モーフ
+- `src/ball.js` — 物理ボール
+- `src/ui.js` — パネルの操作
+- `src/ammo.js` — 物理演算エンジンの初期化
+- `build.mjs` — 単一HTMLへのバンドル
+
+モデルデータ（ZIP/PMX/VMDなど）はリポジトリに含めないでください。
