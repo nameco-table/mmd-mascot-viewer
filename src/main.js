@@ -4,14 +4,17 @@ import './ui.js';
 import './model-loader.js';
 import { pose, updateMorphs, updateHandles } from './pose.js';
 import { updateBallBeforePhysics, updateBallAfterPhysics } from './ball.js';
+import { updateMotion } from './motion.js';
 
 /* ---------- main loop ---------- */
 function animate(){
   requestAnimationFrame(animate);
   const dt = Math.min(S.clock.getDelta(), 0.05);
   S.elapsed += dt;
-  pose(S.elapsed, dt);
-  updateMorphs(S.elapsed, dt);
+  if (!updateMotion(dt)){
+    pose(S.elapsed, dt);
+    updateMorphs(S.elapsed, dt);
+  }
   updateBallBeforePhysics(dt);
   if (S.helper && S.mesh) S.helper.update(dt);
   updateBallAfterPhysics();

@@ -187,6 +187,7 @@ export async function loadModel(pmxPath){
   for (const b of S.mesh.skeleton.bones) S.bones[b.name] = b;
   S.userPose = {};
   S.dragState = null;
+  S.clearMotion?.();
   S.mesh.pose();
   S.restPos = {};
   for (const b of S.mesh.skeleton.bones) S.restPos[b.name] = b.position.clone();
@@ -272,7 +273,8 @@ $('fileInput').onchange = async e => {
 };
 export async function handleFile(file){
   try{
-    if (/\.zip$/i.test(file.name)) await openZip(file);
+    if (/\.vmd$/i.test(file.name)) await S.loadMotionFile(file);
+    else if (/\.zip$/i.test(file.name)) await openZip(file);
     else throw new Error('テクスチャも一緒に読み込むため、モデル一式のZIPファイルを選んでね。');
   }catch(err){ reportError(err); }
 }

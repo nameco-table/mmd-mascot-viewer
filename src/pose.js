@@ -297,6 +297,12 @@ export function pose(t, dt){
   /* user pose offsets (dragged handles) */
   const proceduralQuats = {};
   for (const b of S.mesh.skeleton.bones) proceduralQuats[b.name] = b.quaternion.clone();
+  finishPose(proceduralQuats);
+}
+
+/* Apply user pose offsets, arm IK drag, then IK/grant solvers.
+   Shared by the procedural pose and VMD motion playback. */
+export function finishPose(proceduralQuats){
   for (const [name, entry] of Object.entries(S.userPose)){
     const b = S.bones[name];
     if (!b) continue;
@@ -304,9 +310,8 @@ export function pose(t, dt){
     b.position.add(entry.p);
   }
   if (S.dragState && S.dragState.def.type === 'arm'){
-    solveArmCCD(S.dragState.def, S.dragState.target, proceduralQuats);
+    solveArmCCD(S.dragState.def, S.dragState.target, proceduralQuats || {});
   }
-
   S.mesh.updateMatrixWorld(true);
   if (S.ikSolver) S.ikSolver.update();
   if (S.grantSolver) S.grantSolver.update();
