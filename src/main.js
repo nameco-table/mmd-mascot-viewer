@@ -5,12 +5,14 @@ import './model-loader.js';
 import { pose, updateMorphs, updateHandles } from './pose.js';
 import { updateBallBeforePhysics, updateBallAfterPhysics } from './ball.js';
 import { updateMotion, isMotionActive } from './motion.js';
+import { updateVoice } from './voice.js';
 
 /* ---------- main loop ---------- */
 function animate(){
   requestAnimationFrame(animate);
   const dt = Math.min(S.clock.getDelta(), isMotionActive() ? 1 / 30 : 0.05);
   S.elapsed += dt;
+  updateVoice(S.elapsed);
   if (!updateMotion(dt)){
     pose(S.elapsed, dt);
     updateMorphs(S.elapsed, dt);

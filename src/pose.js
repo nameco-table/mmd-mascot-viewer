@@ -330,6 +330,8 @@ export function updateMorphs(t, dt){
   for (const name of Object.keys(S.morphIndex)){
     let target = S.morphTarget[name] ?? 0;
     if (name === 'まばたき') target = Math.max(target, blink);
+    if (name === 'あ') target = Math.max(target, S.talkMouth || 0);
+    if (name === 'お') target = Math.max(target, (S.talkMouth || 0) * 0.35);
     S.morphCurrent[name] += (target - S.morphCurrent[name]) * k;
     S.mesh.morphTargetInfluences[S.morphIndex[name]] = S.morphCurrent[name];
   }
