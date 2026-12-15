@@ -6,6 +6,7 @@ import { pose, updateMorphs, updateHandles } from './pose.js';
 import { updateBallBeforePhysics, updateBallAfterPhysics } from './ball.js';
 import { updateMotion, isMotionActive } from './motion.js';
 import { updateVoice } from './voice.js';
+import './reply.js';
 
 /* ---------- main loop ---------- */
 function animate(){

@@ -25,3 +25,21 @@ export const EXPRESSIONS = [
   ['じと目', { 'じと目':1 }],
 ];
 export const MOUTH = ['あ','い','う','え','お'];
+
+/* Morph names vary by model (笑い vs 笑い目/わらい/微笑). Resolve aliases
+   so expression presets work across models. */
+export const MORPH_ALIASES = {
+  '笑い': ['笑い目', 'わらい', '微笑'],
+  'ウィンク２': ['ウィンク2'],
+  'キリッ': ['ｷﾘｯ'],
+};
+export function applyExpressionPreset(preset){
+  for (const k of Object.keys(S.morphTarget)) if (!MOUTH.includes(k)) S.morphTarget[k] = 0;
+  for (const [name, value] of Object.entries(preset)){
+    if (name in S.morphTarget) S.morphTarget[name] = value;
+    else {
+      const alias = (MORPH_ALIASES[name] || []).find(a => a in S.morphTarget);
+      if (alias) S.morphTarget[alias] = value;
+    }
+  }
+}

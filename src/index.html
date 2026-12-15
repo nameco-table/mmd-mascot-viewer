@@ -101,6 +101,31 @@
   </div>
 
   <div class="group">
+    <h2>返答シミュレータ（感情＋モーション）</h2>
+    <div class="row" id="replySamples"></div>
+    <textarea id="replyText" rows="2" style="width:100%">こんにちは。今日もゆっくりいこうね。</textarea>
+    <div class="row">
+      <select id="replyEmotion">
+        <option>通常</option><option>笑い</option><option>ウィンク</option>
+        <option>なごみ</option><option>困る</option><option>怒り</option>
+        <option>びっくり</option><option>じと目</option>
+      </select>
+      <select id="replyMotion">
+        <option value="">感情におまかせ</option>
+        <option value="wave">手を振る</option>
+        <option value="bow">お辞儀</option>
+        <option value="jump">ジャンプ</option>
+        <option value="nod">うなずく</option>
+        <option value="tilt">首をかしげる</option>
+        <option value="wind">風</option>
+        <option value="none">なし</option>
+      </select>
+      <button id="replyPlay">返答を再生</button>
+    </div>
+    <p class="sub" style="margin:0">チャットの返答（文＋感情＋モーション）を受け取ったときの再生を試す場所だよ。</p>
+  </div>
+
+  <div class="group">
     <h2>ボール</h2>
     <label class="toggle"><input type="checkbox" id="optBall">ボールを出す（布や髪を揺らす）</label>
     <div class="row"><button id="ballReset">ボールの位置を戻す</button></div>

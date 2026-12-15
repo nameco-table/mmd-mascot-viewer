@@ -37,8 +37,8 @@ if ('speechSynthesis' in window){
   speechSynthesis.onvoiceschanged = loadVoices;
 }
 
-function speak(){
-  const text = $('voiceText').value.trim();
+export function speakText(text){
+  text = (text || '').trim();
   if (!text) return;
   if (!('speechSynthesis' in window)){
     setStatus('このブラウザは読み上げに対応していないよ。', true);
@@ -62,7 +62,7 @@ function speak(){
   setStatus('読み上げ中だよ。口の動きを見てみてね。');
 }
 
-$('voiceSpeak').onclick = speak;
+$('voiceSpeak').onclick = () => speakText($('voiceText').value);
 $('voiceStop').onclick = () => { speechSynthesis.cancel(); setSpeaking(false); };
 $('voiceRate').oninput = e => { $('voiceRateVal').textContent = parseFloat(e.target.value).toFixed(2).replace(/0$/, '') + '倍'; };
 $('voicePitch').oninput = e => { $('voicePitchVal').textContent = parseFloat(e.target.value).toFixed(2).replace(/0$/, ''); };

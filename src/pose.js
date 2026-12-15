@@ -240,7 +240,7 @@ export function pose(t, dt){
   S.gaze.y += (gy - S.gaze.y) * Math.min(1, dt * 6);
 
   /* S.action envelope */
-  let wave = 0, bow = 0, jump = 0, jumpY = 0, wind = 0;
+  let wave = 0, bow = 0, jump = 0, jumpY = 0, wind = 0, nod = 0, tilt = 0;
   if (S.action && !posing){
     const at = t - S.action.start;
     if (S.action.name === 'wave'){
@@ -252,6 +252,12 @@ export function pose(t, dt){
     }else if (S.action.name === 'wind'){
       wind = ease(at / 0.3) * (1 - ease((at - 1.5) / 0.8));
       if (at > 2.4) S.action = null;
+    }else if (S.action.name === 'nod'){
+      nod = Math.sin(Math.min(at / 1.2, 1) * Math.PI * 2) * (1 - ease((at - 1.0) / 0.3));
+      if (at > 1.4) S.action = null;
+    }else if (S.action.name === 'tilt'){
+      tilt = ease(at / 0.4) * (1 - ease((at - 1.2) / 0.5));
+      if (at > 1.8) S.action = null;
     }else if (S.action.name === 'jump'){
       const k = at / 0.85;
       if (k >= 1) S.action = null;
@@ -273,7 +279,7 @@ export function pose(t, dt){
   rot(bone('上半身'), 0.02 + breath * 0.025 + bow * 0.42 - wind * 0.06, S.gaze.x * 0.10, sway * 1.4 + Math.sin(t * 6.1) * 0.04 * wind);
   rot(bone('上半身2','上半身２'), breath * 0.02 + bow * 0.30, S.gaze.x * 0.08, 0);
   rot(bone('首'), S.gaze.y * 0.10 + bow * 0.15, S.gaze.x * 0.22, 0);
-  rot(bone('頭'), S.gaze.y * 0.16 + bow * 0.18 - jump * 0.08, S.gaze.x * 0.34, Math.sin(t * 0.7) * 0.02);
+  rot(bone('頭'), S.gaze.y * 0.16 + bow * 0.18 - jump * 0.08 + nod * 0.22, S.gaze.x * 0.34, Math.sin(t * 0.7) * 0.02 + tilt * 0.28);
   rot(bone('両目'), S.gaze.y * 0.22, S.gaze.x * 0.38, 0);
 
   /* arms: T-pose -> relaxed down, wave raises the right arm */

@@ -1,5 +1,5 @@
 import { $, renderer, controls, renderScene, applyBrightness } from './context.js';
-import { S, EXPRESSIONS, MOUTH } from './state.js';
+import { S, EXPRESSIONS, MOUTH, applyExpressionPreset } from './state.js';
 import { frameCamera } from './model-loader.js';
 
 EXPRESSIONS.forEach(([label, preset], i) => {
@@ -9,8 +9,7 @@ EXPRESSIONS.forEach(([label, preset], i) => {
   b.onclick = () => {
     exprRow.querySelectorAll('button').forEach(x => x.classList.remove('active'));
     b.classList.add('active');
-    for (const k of Object.keys(S.morphTarget)) if (!MOUTH.includes(k)) S.morphTarget[k] = 0;
-    Object.assign(S.morphTarget, preset);
+    applyExpressionPreset(preset);
     syncMouthSliders();
   };
   exprRow.appendChild(b);
