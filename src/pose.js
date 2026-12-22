@@ -10,6 +10,7 @@ const HANDLE_DEFS = [
   { id:'rightFoot', type:'foot',   boneNames:['右足首'], ikNames:['右足ＩＫ','右足IK'], color:0x4a90d9 },
   { id:'head',      type:'head',   boneNames:['頭'], color:0xf2b544, offset:[0,1.5,0.4] },
   { id:'center',    type:'center', boneNames:['センター'], color:0x7c6bd9, offset:[0,0,1.6] },
+  { id:'waist',     type:'waist',  boneNames:['上半身'], color:0x2fbfa5, offset:[1.9,0,0.4] },
 ];
 for (const def of HANDLE_DEFS){
   def.mesh = new THREE.Mesh(
@@ -124,7 +125,8 @@ renderer.domElement.addEventListener('pointerdown', e => {
     startHead: def.type === 'head' ? {
       head: poseEntry('頭').q.clone(),
       neck: S.bones['首'] ? poseEntry('首').q.clone() : null
-    } : null
+    } : null,
+    startWaist: def.type === 'waist' ? poseEntry('上半身').q.clone() : null
   };
   controls.enabled = false;
   renderer.domElement.setPointerCapture(e.pointerId);
@@ -142,6 +144,12 @@ renderer.domElement.addEventListener('pointermove', e => {
         const qn = new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch * 0.5, yaw * 0.5, 0));
         poseEntry('首').q.copy(S.dragState.startHead.neck).multiply(qn);
       }
+    }else if (def.type === 'waist'){
+      /* drag sideways = twist, drag vertically = bend forward/back */
+      const yaw = THREE.MathUtils.clamp((e.clientX - S.dragState.startX) * 0.008, -0.75, 0.75);
+      const pitch = THREE.MathUtils.clamp((e.clientY - S.dragState.startY) * 0.008, -0.25, 0.65);
+      const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, yaw, 0));
+      poseEntry('上半身').q.copy(S.dragState.startWaist).multiply(q);
     }else{
       const ray = pointerRay(e);
       const point = new THREE.Vector3();
@@ -205,6 +213,13 @@ window.__appState.pose = {
     return true;
   },
   release(){ S.dragState = null; },
+  setWaist(yaw, pitch){
+    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(
+      THREE.MathUtils.clamp(pitch, -0.25, 0.65),
+      THREE.MathUtils.clamp(yaw, -0.75, 0.75), 0));
+    poseEntry('上半身').q.copy(q);
+    return true;
+  },
   boneWorld(name){
     const b = S.bones[name];
     if (!b) return null;
