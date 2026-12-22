@@ -6,6 +6,8 @@ import { S } from './state.js';
 const HANDLE_DEFS = [
   { id:'leftHand',  type:'arm',    boneNames:['左手首'], chain:[['左腕'],['左ひじ','左肘']], color:0xe86a92, offset:[0.7,0,0.4] },
   { id:'rightHand', type:'arm',    boneNames:['右手首'], chain:[['右腕'],['右ひじ','右肘']], color:0xe86a92, offset:[-0.7,0,0.4] },
+  { id:'leftElbow', type:'elbow',  boneNames:['左ひじ','左肘'], armId:'leftHand', color:0xf28bb4, radius:0.24, offset:[0.5,0,0.3] },
+  { id:'rightElbow',type:'elbow',  boneNames:['右ひじ','右肘'], armId:'rightHand', color:0xf28bb4, radius:0.24, offset:[-0.5,0,0.3] },
   { id:'leftFoot',  type:'foot',   boneNames:['左足首'], ikNames:['左足ＩＫ','左足IK'], color:0x4a90d9 },
   { id:'rightFoot', type:'foot',   boneNames:['右足首'], ikNames:['右足ＩＫ','右足IK'], color:0x4a90d9 },
   { id:'head',      type:'head',   boneNames:['頭'], color:0xf2b544, offset:[0,1.5,0.4] },
@@ -14,7 +16,7 @@ const HANDLE_DEFS = [
 ];
 for (const def of HANDLE_DEFS){
   def.mesh = new THREE.Mesh(
-    new THREE.SphereGeometry(0.34, 24, 18),
+    new THREE.SphereGeometry(def.radius || 0.34, 24, 18),
     new THREE.MeshBasicMaterial({ color:def.color, transparent:true, opacity:0.85, depthTest:false })
   );
   def.mesh.renderOrder = 999;
@@ -27,6 +29,7 @@ export function setupHandles(){
     def.bone = bone(...def.boneNames);
     def.chainBones = def.chain ? def.chain.map(names => bone(...names)).filter(Boolean) : [];
     def.ikBone = def.ikNames ? bone(...def.ikNames) : null;
+    if (def.armId) def.armDef = HANDLE_DEFS.find(d => d.id === def.armId);
   }
 }
 export function updateHandles(){
@@ -56,42 +59,49 @@ function applyDragTarget(def, targetWorld){
   if (def.type === 'foot') moveBoneTo(def.ikBone || def.bone, target);
   else if (def.type === 'center') moveBoneTo(def.bone, target);
   else if (def.type === 'arm' && S.dragState) S.dragState.target.copy(target);
+  else if (def.type === 'elbow' && S.dragState) S.dragState.pole.copy(target);
 }
-/* CCD IK for a two-bone arm chain; writes the result into S.userPose. */
-function solveArmCCD(def, targetWorld, proceduralQuats){
-  const end = def.bone;
-  if (!end || def.chainBones.length < 2) return;
-  const order = [...def.chainBones].reverse(); // elbow first, then upper arm
-  const bonePos = new THREE.Vector3(), endPos = new THREE.Vector3();
-  const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), axis = new THREE.Vector3();
-  for (let iter = 0; iter < 14; iter++){
-    for (const b of order){
-      S.mesh.updateMatrixWorld(true);
-      b.getWorldPosition(bonePos);
-      end.getWorldPosition(endPos);
-      v1.subVectors(endPos, bonePos);
-      v2.subVectors(targetWorld, bonePos);
-      if (v1.lengthSq() < 1e-6 || v2.lengthSq() < 1e-6) continue;
-      v1.normalize(); v2.normalize();
-      const angle = Math.acos(THREE.MathUtils.clamp(v1.dot(v2), -1, 1));
-      if (angle < 0.002) continue;
-      axis.crossVectors(v1, v2);
-      if (axis.lengthSq() < 1e-8) continue;
-      axis.normalize();
-      const qWorld = new THREE.Quaternion().setFromAxisAngle(axis, Math.min(angle, 0.55));
-      const parentWorld = new THREE.Quaternion();
-      if (b.parent) b.parent.getWorldQuaternion(parentWorld);
-      const qLocal = parentWorld.clone().invert().multiply(qWorld).multiply(parentWorld);
-      b.quaternion.premultiply(qLocal);
-      if (b === order[0]){ // elbow: keep the bend natural
-        const e = new THREE.Euler().setFromQuaternion(b.quaternion, 'XYZ');
-        e.x = THREE.MathUtils.clamp(e.x, -2.5, 0.15);
-        e.y = THREE.MathUtils.clamp(e.y, -0.7, 0.7);
-        e.z = THREE.MathUtils.clamp(e.z, -0.9, 0.9);
-        b.quaternion.setFromEuler(e);
-      }
-    }
-  }
+/* Two-bone IK for an arm: hand target + elbow pole direction.
+   Writes the result into S.userPose as offsets from the procedural pose. */
+function aimBone(b, childWorldPos, targetWorld){
+  S.mesh.updateMatrixWorld(true);
+  const bonePos = new THREE.Vector3(); b.getWorldPosition(bonePos);
+  const cur = childWorldPos.clone().sub(bonePos);
+  const des = targetWorld.clone().sub(bonePos);
+  if (cur.lengthSq() < 1e-8 || des.lengthSq() < 1e-8) return;
+  cur.normalize(); des.normalize();
+  const qWorld = new THREE.Quaternion().setFromUnitVectors(cur, des);
+  const parentWorld = new THREE.Quaternion();
+  if (b.parent) b.parent.getWorldQuaternion(parentWorld);
+  const qLocal = parentWorld.clone().invert().multiply(qWorld).multiply(parentWorld);
+  b.quaternion.premultiply(qLocal);
+}
+function solveArmTwoBone(def, targetWorld, poleWorld, proceduralQuats){
+  const upper = def.chainBones[0], elbow = def.chainBones[1], wrist = def.bone;
+  if (!upper || !elbow || !wrist) return;
+  S.mesh.updateMatrixWorld(true);
+  const S0 = new THREE.Vector3(); upper.getWorldPosition(S0);
+  const E0 = new THREE.Vector3(); elbow.getWorldPosition(E0);
+  const W0 = new THREE.Vector3(); wrist.getWorldPosition(W0);
+  const L1 = S0.distanceTo(E0), L2 = E0.distanceTo(W0);
+  if (L1 < 1e-6 || L2 < 1e-6) return;
+  const toT = targetWorld.clone().sub(S0);
+  let dist = toT.length();
+  const maxDist = (L1 + L2) * 0.999, minDist = Math.abs(L1 - L2) * 1.01 + 0.01;
+  dist = THREE.MathUtils.clamp(dist, minDist, maxDist);
+  const dir = toT.normalize();
+  const target = S0.clone().addScaledVector(dir, dist);
+  /* elbow position: law of cosines + pole direction */
+  const a = (L1*L1 - L2*L2 + dist*dist) / (2*dist);
+  const h = Math.sqrt(Math.max(0, L1*L1 - a*a));
+  let poleDir = poleWorld.clone().sub(S0).addScaledVector(dir, -poleWorld.clone().sub(S0).dot(dir));
+  if (poleDir.lengthSq() < 1e-8) poleDir = new THREE.Vector3(0, -1, -0.3).addScaledVector(dir, -new THREE.Vector3(0,-1,-0.3).dot(dir));
+  poleDir.normalize();
+  const elbowPos = S0.clone().addScaledVector(dir, a).addScaledVector(poleDir, h);
+  aimBone(upper, E0, elbowPos);
+  S.mesh.updateMatrixWorld(true);
+  const W1 = new THREE.Vector3(); wrist.getWorldPosition(W1);
+  aimBone(elbow, W1, target);
   for (const b of def.chainBones){
     const base = proceduralQuats[b.name];
     if (base) poseEntry(b.name).q.copy(base.clone().invert().multiply(b.quaternion));
@@ -118,9 +128,17 @@ renderer.domElement.addEventListener('pointerdown', e => {
   const normal = new THREE.Vector3();
   camera.getWorldDirection(normal);
   plane.setFromNormalAndCoplanarPoint(normal, hit.object.position);
+  const armDef = def.type === 'arm' ? def : def.armDef;
+  let handTarget = hit.object.position.clone(), pole = null;
+  if (armDef && armDef.bone && armDef.chainBones[1]){
+    S.mesh.updateMatrixWorld(true);
+    handTarget = new THREE.Vector3(); armDef.bone.getWorldPosition(handTarget);
+    pole = new THREE.Vector3(); armDef.chainBones[1].getWorldPosition(pole);
+    pole.y -= 2; pole.z -= 1;
+  }
   S.dragState = {
     def, plane,
-    target: hit.object.position.clone(),
+    target: handTarget, pole,
     startX: e.clientX, startY: e.clientY,
     startHead: def.type === 'head' ? {
       head: poseEntry('頭').q.clone(),
@@ -202,17 +220,66 @@ $('poseFile').onchange = async e => {
     setStatus('ポーズを読み込んだよ。');
   }catch(err){ S.reportError?.(err); }
 };
+
+/* ---------- mirror (left/right symmetry) ---------- */
+function mirrorEntry(entry){
+  return {
+    q: new THREE.Quaternion(entry.q.x, -entry.q.y, -entry.q.z, entry.q.w),
+    p: new THREE.Vector3(-entry.p.x, entry.p.y, entry.p.z)
+  };
+}
+const ARM_BONES = side => [`${side}肩`, `${side}腕`, `${side}ひじ`, `${side}肘`, `${side}手首`];
+const LEG_BONES = side => [`${side}足`, `${side}ひざ`, `${side}膝`, `${side}足首`,
+  `${side}足ＩＫ`, `${side}足IK`, `${side}つま先ＩＫ`, `${side}つま先IK`];
+function mirrorSide(fromSide, toSide, boneList){
+  for (const fromName of boneList(fromSide)){
+    const toName = fromName.replace(fromSide, toSide);
+    if (S.userPose[fromName]) S.userPose[toName] = mirrorEntry(S.userPose[fromName]);
+    else delete S.userPose[toName];
+  }
+}
+function mirrorAll(){
+  const next = {};
+  for (const [name, entry] of Object.entries(S.userPose)){
+    const swapped = name.startsWith('左') ? '右' + name.slice(1)
+      : name.startsWith('右') ? '左' + name.slice(1) : name;
+    next[swapped] = mirrorEntry(entry);
+  }
+  S.userPose = next;
+}
+$('mirrorArmRL').onclick = () => mirrorSide('右', '左', ARM_BONES);
+$('mirrorArmLR').onclick = () => mirrorSide('左', '右', ARM_BONES);
+$('mirrorLegRL').onclick = () => mirrorSide('右', '左', LEG_BONES);
+$('mirrorLegLR').onclick = () => mirrorSide('左', '右', LEG_BONES);
+$('mirrorAll').onclick = () => mirrorAll();
+
 /* automation / debug hook */
 window.__appState.pose = {
   dragTo(id, target){
     const def = HANDLE_DEFS.find(d => d.id === id);
     if (!def) return false;
     const v = new THREE.Vector3().fromArray(target);
-    if (def.type === 'arm') S.dragState = { def, target:v, plane:new THREE.Plane() };
+    if (def.type === 'arm' || def.type === 'elbow'){
+      const armDef = def.type === 'arm' ? def : def.armDef;
+      S.mesh.updateMatrixWorld(true);
+      const hand = new THREE.Vector3(); armDef.bone.getWorldPosition(hand);
+      const pole = new THREE.Vector3(); armDef.chainBones[1].getWorldPosition(pole);
+      pole.y -= 2; pole.z -= 1;
+      S.dragState = { def, target: def.type === 'arm' ? v : hand,
+                      pole: def.type === 'elbow' ? v : pole, plane:new THREE.Plane() };
+    }
     else applyDragTarget(def, v);
     return true;
   },
   release(){ S.dragState = null; },
+  mirror(kind){
+    if (kind === 'armRL') mirrorSide('右','左',ARM_BONES);
+    else if (kind === 'armLR') mirrorSide('左','右',ARM_BONES);
+    else if (kind === 'legRL') mirrorSide('右','左',LEG_BONES);
+    else if (kind === 'legLR') mirrorSide('左','右',LEG_BONES);
+    else if (kind === 'all') mirrorAll();
+    return true;
+  },
   setWaist(yaw, pitch){
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(
       THREE.MathUtils.clamp(pitch, -0.25, 0.65),
@@ -330,8 +397,9 @@ export function finishPose(proceduralQuats){
     b.quaternion.multiply(entry.q);
     b.position.add(entry.p);
   }
-  if (S.dragState && S.dragState.def.type === 'arm'){
-    solveArmCCD(S.dragState.def, S.dragState.target, proceduralQuats || {});
+  if (S.dragState && (S.dragState.def.type === 'arm' || S.dragState.def.type === 'elbow')){
+    const armDef = S.dragState.def.type === 'arm' ? S.dragState.def : S.dragState.def.armDef;
+    if (armDef) solveArmTwoBone(armDef, S.dragState.target, S.dragState.pole, proceduralQuats || {});
   }
   S.mesh.updateMatrixWorld(true);
   if (S.ikSolver && !S.skipIK) S.ikSolver.update();
