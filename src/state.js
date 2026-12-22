@@ -8,6 +8,7 @@ export const S = {
   zipEntries: null, blobUrls: new Map(), pmxList: [],
   loadStartedAt: 0, action: null,
   userPose: {}, restPos: {}, dragState: null,
+  poseLibrary: { version:1, model:'', poses:{}, motions:{} }, poseMotion: null,
   pointer: { x: 0, y: 0, active: false },
   gaze: { x: 0, y: 0 },
   nextBlink: 2, blinkStart: -10,

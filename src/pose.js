@@ -190,16 +190,74 @@ function endDrag(e){
 renderer.domElement.addEventListener('pointerup', endDrag);
 renderer.domElement.addEventListener('pointercancel', endDrag);
 
-$('poseReset').onclick = () => { S.userPose = {}; };
-$('poseSave').onclick = () => {
-  const data = { version:1, bones:{} };
+$('poseReset').onclick = () => { S.userPose = {}; S.poseMotion = null; };
+
+/* ---------- named poses & motions (JSON library) ---------- */
+function capturePose(){
+  const bones = {};
   for (const [name, entry] of Object.entries(S.userPose)){
-    data.bones[name] = { q:entry.q.toArray(), p:entry.p.toArray() };
+    bones[name] = { q:entry.q.toArray(), p:entry.p.toArray() };
   }
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type:'application/json' });
+  const morphs = {};
+  for (const [name, value] of Object.entries(S.morphTarget)){
+    if (value) morphs[name] = value;
+  }
+  return { bones, morphs };
+}
+function applyPoseData(data){
+  S.userPose = {};
+  for (const [name, entry] of Object.entries(data?.bones || {})){
+    S.userPose[name] = {
+      q: new THREE.Quaternion().fromArray(entry.q || [0,0,0,1]),
+      p: new THREE.Vector3().fromArray(entry.p || [0,0,0])
+    };
+  }
+  for (const k of Object.keys(S.morphTarget)) S.morphTarget[k] = 0;
+  for (const [name, value] of Object.entries(data?.morphs || {})){
+    if (name in S.morphTarget) S.morphTarget[name] = value;
+  }
+}
+function refreshPoseUI(){
+  const poseSel = $('poseSelect'), motionSel = $('motionSelect');
+  const curPose = poseSel.value, curMotion = motionSel.value;
+  poseSel.innerHTML = '';
+  for (const name of Object.keys(S.poseLibrary.poses)){
+    const o = document.createElement('option'); o.value = name; o.textContent = name;
+    poseSel.appendChild(o);
+  }
+  if (S.poseLibrary.poses[curPose]) poseSel.value = curPose;
+  motionSel.innerHTML = '';
+  for (const name of Object.keys(S.poseLibrary.motions)){
+    const o = document.createElement('option'); o.value = name; o.textContent = name;
+    motionSel.appendChild(o);
+  }
+  if (S.poseLibrary.motions[curMotion]) motionSel.value = curMotion;
+}
+$('poseAdd').onclick = () => {
+  const name = $('poseName').value.trim();
+  if (!name){ setStatus('ポーズ名を入れてね。'); return; }
+  if (S.poseLibrary.poses[name] && !confirm(`「${name}」を上書きする？`)) return;
+  S.poseLibrary.poses[name] = capturePose();
+  refreshPoseUI();
+  $('poseSelect').value = name;
+  setStatus(`ポーズ「${name}」を保存したよ。`);
+};
+$('poseSelect').onchange = e => {
+  const data = S.poseLibrary.poses[e.target.value];
+  if (data){ S.poseMotion = null; applyPoseData(data); }
+};
+$('poseDelete').onclick = () => {
+  const name = $('poseSelect').value;
+  if (!name) return;
+  delete S.poseLibrary.poses[name];
+  refreshPoseUI();
+  setStatus(`ポーズ「${name}」を削除したよ。`);
+};
+$('poseSave').onclick = () => {
+  const blob = new Blob([JSON.stringify(S.poseLibrary, null, 2)], { type:'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = 'mmd-pose.json';
+  a.download = 'mmd-poses.json';
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 };
@@ -210,16 +268,71 @@ $('poseFile').onchange = async e => {
   if (!file) return;
   try{
     const data = JSON.parse(await file.text());
-    S.userPose = {};
-    for (const [name, entry] of Object.entries(data.bones || {})){
-      S.userPose[name] = {
-        q: new THREE.Quaternion().fromArray(entry.q || [0,0,0,1]),
-        p: new THREE.Vector3().fromArray(entry.p || [0,0,0])
-      };
+    if (data.poses || data.motions){
+      S.poseLibrary = { version:data.version || 1, model:data.model || '',
+                        poses:data.poses || {}, motions:data.motions || {} };
+    }else if (data.bones){ /* old single-pose format */
+      S.poseLibrary.poses['読み込んだポーズ'] = { bones:data.bones, morphs:{} };
     }
-    setStatus('ポーズを読み込んだよ。');
+    refreshPoseUI();
+    setStatus(`JSONを読み込んだよ（ポーズ${Object.keys(S.poseLibrary.poses).length}件、モーション${Object.keys(S.poseLibrary.motions).length}件）。`);
   }catch(err){ S.reportError?.(err); }
 };
+
+/* motion playback: interpolate between named poses */
+const EASINGS = {
+  linear: t => t,
+  easeIn: t => t*t,
+  easeOut: t => 1-(1-t)*(1-t),
+  easeInOut: t => t*t*(3-2*t)
+};
+function playMotion(name){
+  const motion = S.poseLibrary.motions[name];
+  if (!motion || !motion.keys?.length){ setStatus('モーションがないよ。'); return false; }
+  S.poseMotion = { name, motion, start:S.elapsed };
+  return true;
+}
+$('motionPlay').onclick = () => playMotion($('motionSelect').value);
+$('motionStop').onclick = () => { S.poseMotion = null; };
+function updatePoseMotion(){
+  const pm = S.poseMotion;
+  if (!pm) return;
+  const keys = [...pm.motion.keys].sort((a,b) => a.time - b.time);
+  const duration = keys[keys.length-1].time;
+  if (duration <= 0){ S.poseMotion = null; return; }
+  let t = S.elapsed - pm.start;
+  const loop = pm.motion.loop ?? 1;
+  if (loop !== 'infinite' && t >= duration * loop){
+    applyPoseData(S.poseLibrary.poses[keys[keys.length-1].pose]);
+    S.poseMotion = null;
+    return;
+  }
+  t = t % duration;
+  let i = 0;
+  while (i < keys.length-2 && keys[i+1].time <= t) i++;
+  const k0 = keys[i], k1 = keys[i+1] || keys[i];
+  const span = Math.max(1e-6, k1.time - k0.time);
+  const raw = THREE.MathUtils.clamp((t - k0.time) / span, 0, 1);
+  const f = (EASINGS[k1.easing] || EASINGS.easeInOut)(raw);
+  const a = S.poseLibrary.poses[k0.pose] || { bones:{}, morphs:{} };
+  const b = S.poseLibrary.poses[k1.pose] || { bones:{}, morphs:{} };
+  const names = new Set([...Object.keys(a.bones||{}), ...Object.keys(b.bones||{})]);
+  S.userPose = {};
+  for (const name of names){
+    const ea = a.bones?.[name], eb = b.bones?.[name];
+    const qa = new THREE.Quaternion().fromArray(ea?.q || [0,0,0,1]);
+    const qb = new THREE.Quaternion().fromArray(eb?.q || [0,0,0,1]);
+    const pa = new THREE.Vector3().fromArray(ea?.p || [0,0,0]);
+    const pb = new THREE.Vector3().fromArray(eb?.p || [0,0,0]);
+    S.userPose[name] = { q:qa.slerp(qb, f), p:pa.lerp(pb, f) };
+  }
+  const morphNames = new Set([...Object.keys(a.morphs||{}), ...Object.keys(b.morphs||{})]);
+  for (const name of morphNames){
+    if (name in S.morphTarget)
+      S.morphTarget[name] = THREE.MathUtils.lerp(a.morphs?.[name] || 0, b.morphs?.[name] || 0, f);
+  }
+}
+refreshPoseUI();
 
 /* ---------- mirror (left/right symmetry) ---------- */
 function mirrorEntry(entry){
@@ -272,6 +385,11 @@ window.__appState.pose = {
     return true;
   },
   release(){ S.dragState = null; },
+  savePose(name){ S.poseLibrary.poses[name] = capturePose(); refreshPoseUI(); return true; },
+  applyPose(name){ const d = S.poseLibrary.poses[name]; if (d) applyPoseData(d); return !!d; },
+  setLibrary(lib){ S.poseLibrary = lib; refreshPoseUI(); return true; },
+  getLibrary(){ return JSON.parse(JSON.stringify(S.poseLibrary)); },
+  playMotion(name){ return playMotion(name); },
   mirror(kind){
     if (kind === 'armRL') mirrorSide('右','左',ARM_BONES);
     else if (kind === 'armLR') mirrorSide('左','右',ARM_BONES);
@@ -287,6 +405,9 @@ window.__appState.pose = {
     poseEntry('上半身').q.copy(q);
     return true;
   },
+  debug(){ return { userPose:Object.keys(S.userPose), drag:S.dragState?.def?.id||null,
+    target:S.dragState?.target?.toArray()||null, pole:S.dragState?.pole?.toArray()||null,
+    poseMotion:!!S.poseMotion, posing:document.getElementById('optPose').checked }; },
   boneWorld(name){
     const b = S.bones[name];
     if (!b) return null;
@@ -391,6 +512,7 @@ export function pose(t, dt){
 /* Apply user pose offsets, arm IK drag, then IK/grant solvers.
    Shared by the procedural pose and VMD motion playback. */
 export function finishPose(proceduralQuats){
+  updatePoseMotion();
   for (const [name, entry] of Object.entries(S.userPose)){
     const b = S.bones[name];
     if (!b) continue;

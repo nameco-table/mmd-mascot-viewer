@@ -46,8 +46,21 @@
     <label class="toggle"><input type="checkbox" id="optPose">ポーズモード（手足をドラッグ）</label>
     <div class="row">
       <button id="poseReset">ポーズを戻す</button>
-      <button id="poseSave">保存</button>
-      <button id="poseLoadBtn">読込</button>
+      <button id="poseSave">JSON書き出し</button>
+      <button id="poseLoadBtn">JSON読込</button>
+    </div>
+    <div class="row">
+      <input type="text" id="poseName" placeholder="ポーズ名" style="flex:1;min-width:0">
+      <button id="poseAdd">名前を付けて保存</button>
+    </div>
+    <div class="row">
+      <select id="poseSelect" style="flex:1;min-width:0"></select>
+      <button id="poseDelete">削除</button>
+    </div>
+    <div class="row">
+      <select id="motionSelect" style="flex:1;min-width:0"></select>
+      <button id="motionPlay">モーション再生</button>
+      <button id="motionStop">停止</button>
     </div>
     <input type="file" id="poseFile" accept=".json" hidden>
     <div class="row">
