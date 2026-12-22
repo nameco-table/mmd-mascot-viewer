@@ -6,7 +6,7 @@ import { CCDIKSolver } from 'three/addons/animation/CCDIKSolver.js';
 import { $, params, scene, camera, controls, setStatus } from './context.js';
 import { S } from './state.js';
 import { ammoReady } from './ammo.js';
-import { setupHandles } from './pose.js';
+import { setupHandles, autoLoadLibrary } from './pose.js';
 import { setupBallPhysics } from './ball.js';
 
 /* ---------- zip handling ---------- */
@@ -221,6 +221,8 @@ export async function loadModel(pmxPath){
     `ボーン ${S.mesh.skeleton.bones.length}／表情モーフ ${Object.keys(S.morphIndex).length}\n` +
     `物理演算：${physicsOn ? 'オン' : 'オフ'}`
   );
+  const modelKey = pmxPath.split('/').pop().replace(/\.(pmx|pmd)$/i,'').split(/[_\s　]/)[0];
+  autoLoadLibrary(modelKey);
   window.__appState.loaded = true;
   window.__appState.mesh = S.mesh;
   window.__appState.bones = Object.keys(S.bones);

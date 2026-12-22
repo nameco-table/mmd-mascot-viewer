@@ -221,6 +221,8 @@ function refreshPoseUI(){
   const poseSel = $('poseSelect'), motionSel = $('motionSelect');
   const curPose = poseSel.value, curMotion = motionSel.value;
   poseSel.innerHTML = '';
+  const ph = document.createElement('option'); ph.value = ''; ph.textContent = '（未選択）';
+  poseSel.appendChild(ph);
   for (const name of Object.keys(S.poseLibrary.poses)){
     const o = document.createElement('option'); o.value = name; o.textContent = name;
     poseSel.appendChild(o);
@@ -274,6 +276,7 @@ $('poseFile').onchange = async e => {
     }else if (data.bones){ /* old single-pose format */
       S.poseLibrary.poses['読み込んだポーズ'] = { bones:data.bones, morphs:{} };
     }
+    S.manualPoseLibrary = true;
     refreshPoseUI();
     setStatus(`JSONを読み込んだよ（ポーズ${Object.keys(S.poseLibrary.poses).length}件、モーション${Object.keys(S.poseLibrary.motions).length}件）。`);
   }catch(err){ S.reportError?.(err); }
@@ -548,3 +551,49 @@ export function updateMorphs(t, dt){
   }
 }
 
+
+
+/* ---------- emotion / pose library auto-load ---------- */
+const PROCEDURAL_MOTIONS = {
+  'うなずき':'nod', 'お辞儀':'bow', 'ジャンプ':'jump', '首かしげ':'tilt',
+  '手を振る':'wave', '風':'wind',
+  nod:'nod', bow:'bow', jump:'jump', tilt:'tilt', wave:'wave', wind:'wind'
+};
+/* Play a motion by name: pose-library motion first, procedural fallback. */
+export function playNamedMotion(name){
+  if (!name || name === 'none') return false;
+  if (S.poseLibrary.motions[name]) return playMotion(name);
+  const action = PROCEDURAL_MOTIONS[name];
+  if (action && S.mesh){ S.action = { name:action, start:S.elapsed }; return true; }
+  return false;
+}
+async function fetchJson(path){
+  const urls = [path,
+    'https://raw.githubusercontent.com/nameco-table/mmd-mascot-viewer/main/' + path];
+  for (const url of urls){
+    try{
+      const res = await fetch(url, { cache:'no-cache' });
+      if (res.ok) return await res.json();
+    }catch(e){ /* try next */ }
+  }
+  return null;
+}
+export async function autoLoadLibrary(modelKey){
+  const emotions = await fetchJson('emotions.json');
+  if (emotions?.emotions){
+    S.emotions = emotions;
+    S.onEmotionsChanged?.();
+  }
+  if (!S.manualPoseLibrary && modelKey){
+    const lib = await fetchJson('poses/' + encodeURIComponent(modelKey) + '.json');
+    if (lib?.poses){
+      S.poseLibrary = { version:lib.version || 1, model:lib.model || modelKey,
+                        poses:lib.poses || {}, motions:lib.motions || {} };
+      refreshPoseUI();
+      if (S.poseLibrary.poses['デフォルト']){
+        applyPoseData(S.poseLibrary.poses['デフォルト']);
+        $('poseSelect').value = 'デフォルト';
+      }
+    }
+  }
+}

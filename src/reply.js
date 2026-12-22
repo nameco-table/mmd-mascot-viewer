@@ -1,6 +1,7 @@
 import { $, setStatus } from './context.js';
 import { S, EXPRESSIONS, applyExpressionPreset } from './state.js';
 import { speakText } from './voice.js';
+import { playNamedMotion } from './pose.js';
 
 /* ---------- reply playback: emotion + motion mapping ---------- */
 /* A chat reply arrives as { text, emotion, motion }. Emotion picks the
@@ -18,14 +19,18 @@ export const EMOTION_MOTION = {
 };
 
 export function playReply(reply){
-  const emotion = reply.emotion || '通常';
-  const preset = (EXPRESSIONS.find(([label]) => label === emotion) || EXPRESSIONS[0])[1];
+  const emotions = S.emotions?.emotions;
+  const emotion = (emotions && emotions[reply.emotion]) ? reply.emotion
+    : (S.emotions?.defaultEmotion || reply.emotion || '通常');
+  const preset = emotions?.[emotion]?.morphs
+    || (EXPRESSIONS.find(([label]) => label === emotion) || EXPRESSIONS[0])[1];
   applyExpressionPreset(preset);
   S.syncMouthSliders?.();
   const motion = reply.motion && reply.motion !== 'none'
     ? reply.motion
-    : (reply.motion === 'none' ? null : EMOTION_MOTION[emotion]);
-  if (motion && S.mesh) S.action = { name: motion, start: S.elapsed };
+    : (reply.motion === 'none' ? null
+       : (emotions?.[emotion]?.motion || EMOTION_MOTION[emotion]));
+  if (motion && S.mesh) playNamedMotion(motion);
   window.__appState.reply = { text: reply.text, emotion, motion: motion || 'none' };
   setStatus(`返答再生中（感情：${emotion}／モーション：${motion || 'なし'}）\n${reply.text}`);
   speakText(reply.text);

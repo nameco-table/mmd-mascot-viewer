@@ -2,18 +2,33 @@ import { $, renderer, controls, renderScene, applyBrightness } from './context.j
 import { S, EXPRESSIONS, MOUTH, applyExpressionPreset } from './state.js';
 import { frameCamera } from './model-loader.js';
 
-EXPRESSIONS.forEach(([label, preset], i) => {
-  const b = document.createElement('button');
-  b.textContent = label;
-  if (i === 0) b.classList.add('active');
-  b.onclick = () => {
-    exprRow.querySelectorAll('button').forEach(x => x.classList.remove('active'));
-    b.classList.add('active');
-    applyExpressionPreset(preset);
-    syncMouthSliders();
-  };
-  exprRow.appendChild(b);
-});
+function buildExpressionButtons(){
+  exprRow.innerHTML = '';
+  const entries = S.emotions?.emotions
+    ? Object.entries(S.emotions.emotions).map(([label, def]) => [label, def.morphs || {}])
+    : EXPRESSIONS;
+  entries.forEach(([label, preset], i) => {
+    const b = document.createElement('button');
+    b.textContent = label;
+    if (i === 0) b.classList.add('active');
+    b.onclick = () => {
+      exprRow.querySelectorAll('button').forEach(x => x.classList.remove('active'));
+      b.classList.add('active');
+      applyExpressionPreset(preset);
+      syncMouthSliders();
+    };
+    exprRow.appendChild(b);
+  });
+  const sel = document.getElementById('replyEmotion');
+  if (sel && S.emotions?.emotions){
+    sel.innerHTML = '';
+    for (const label of Object.keys(S.emotions.emotions)){
+      const o = document.createElement('option'); o.textContent = label; sel.appendChild(o);
+    }
+  }
+}
+buildExpressionButtons();
+S.onEmotionsChanged = buildExpressionButtons;
 /* mouth sliders */
 const mouthSliders = {};
 for (const m of MOUTH){
